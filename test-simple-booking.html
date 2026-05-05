@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Booking Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .result { 
+            background: #f0f9ff; border: 1px solid #0ea5e9; 
+            padding: 15px; border-radius: 8px; margin: 10px 0;
+        }
+        .error { 
+            background: #fef2f2; border: 1px solid #ef4444; 
+            padding: 15px; border-radius: 8px; margin: 10px 0;
+        }
+        button { 
+            padding: 10px 20px; background: #3b82f6; color: white; 
+            border: none; border-radius: 5px; cursor: pointer; margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Simple Booking Test</h1>
+    
+    <button onclick="testBooking()">Test Simple Booking</button>
+    <button onclick="testOverbooking()">Test Overbooking</button>
+    
+    <div id="results"></div>
+
+    <script>
+        function addResult(message, isError = false) {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = isError ? 'error' : 'result';
+            div.innerHTML = `<strong>${isError ? '❌' : '✅'}</strong> ${message}`;
+            results.appendChild(div);
+        }
+
+        async function testBooking() {
+            try {
+                const bookingData = {
+                    type: 'flight',
+                    itemId: 'flight-1',
+                    passengerCount: 1,
+                    bookingDate: '2025-11-27',
+                    bookingTime: '08:30',
+                    selectedSeats: [1],
+                    details: { test: true },
+                    totalAmount: 100,
+                    customerInfo: {
+                        name: 'Test User',
+                        email: 'test@example.com',
+                        phone: '1234567890'
+                    }
+                };
+
+                console.log('Sending booking data:', bookingData);
+
+                const response = await fetch('http://localhost:5000/api/bookings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(bookingData),
+                });
+
+                console.log('Response status:', response.status);
+
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Booking successful:', result);
+                    addResult(`Booking successful! Booking ID: ${result.booking._id}`);
+                } else {
+                    const errorData = await response.json();
+                    console.log('Booking failed:', errorData);
+                    addResult(`Booking failed: ${errorData.error}`, true);
+                }
+            } catch (error) {
+                console.error('Network error:', error);
+                addResult(`Network error: ${error.message}`, true);
+            }
+        }
+
+        async function testOverbooking() {
+            try {
+                const bookingData = {
+                    type: 'flight',
+                    itemId: 'flight-1',
+                    passengerCount: 60, // More than available
+                    bookingDate: '2025-11-27',
+                    bookingTime: '08:30',
+                    selectedSeats: Array.from({length: 60}, (_, i) => i + 1),
+                    details: { test: true },
+                    totalAmount: 6000,
+                    customerInfo: {
+                        name: 'Test Overbooking',
+                        email: 'test@example.com',
+                        phone: '1234567890'
+                    }
+                };
+
+                const response = await fetch('http://localhost:5000/api/bookings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(bookingData),
+                });
+
+                if (response.status === 409) {
+                    const errorData = await response.json();
+                    addResult(`✅ Overbooking correctly rejected: ${errorData.error}`);
+                } else {
+                    addResult(`❌ Expected overbooking rejection but got status ${response.status}`, true);
+                }
+            } catch (error) {
+                addResult(`Network error: ${error.message}`, true);
+            }
+        }
+    </script>
+</body>
+</html> 

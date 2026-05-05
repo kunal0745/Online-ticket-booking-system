@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Overbooking Alert Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .alert { 
+            background: #fee; border: 2px solid #f56565; 
+            padding: 20px; border-radius: 10px; margin: 20px 0;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        .test-section { 
+            background: #f7fafc; padding: 20px; border-radius: 10px; 
+            margin: 20px 0; border: 1px solid #e2e8f0;
+        }
+        button { 
+            padding: 10px 20px; margin: 5px; border: none; 
+            border-radius: 5px; cursor: pointer;
+        }
+        .btn-primary { background: #3182ce; color: white; }
+        .btn-danger { background: #e53e3e; color: white; }
+        .btn-success { background: #38a169; color: white; }
+        .input-group { margin: 10px 0; }
+        input { padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>🚨 Overbooking Alert Test</h1>
+    
+    <div class="test-section">
+        <h3>Test 1: Frontend Validation</h3>
+        <div class="input-group">
+            <label>Available Seats: <input type="number" id="availableSeats" value="8" min="1" max="50"></label>
+        </div>
+        <div class="input-group">
+            <label>Requested Seats: <input type="number" id="requestedSeats" value="9" min="1" max="50"></label>
+        </div>
+        <button class="btn-primary" onclick="testFrontendValidation()">Test Frontend Alert</button>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 2: Server Validation</h3>
+        <div class="input-group">
+            <label>Item ID: <input type="text" id="itemId" value="flight-1"></label>
+        </div>
+        <div class="input-group">
+            <label>Passengers: <input type="number" id="passengers" value="50" min="1" max="100"></label>
+        </div>
+        <button class="btn-danger" onclick="testServerValidation()">Test Server Overbooking</button>
+        <button class="btn-success" onclick="testValidBooking()">Test Valid Booking</button>
+    </div>
+
+    <div id="alertContainer"></div>
+
+    <div class="test-section">
+        <h3>Test Results</h3>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        function showAlert(message, type = 'error') {
+            const container = document.getElementById('alertContainer');
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert';
+            alertDiv.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h4 style="margin: 0; color: #c53030;">🚨 OVERBOOKING ALERT!</h4>
+                        <p style="margin: 5px 0 0 0;">${message}</p>
+                    </div>
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            style="background: none; border: none; font-size: 24px; cursor: pointer; color: #c53030;">
+                        ×
+                    </button>
+                </div>
+            `;
+            container.appendChild(alertDiv);
+            
+            // Auto-remove after 10 seconds
+            setTimeout(() => {
+                if (alertDiv.parentElement) {
+                    alertDiv.remove();
+                }
+            }, 10000);
+        }
+
+        function addResult(message, success = true) {
+            const results = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.style.padding = '10px';
+            resultDiv.style.margin = '5px 0';
+            resultDiv.style.borderRadius = '5px';
+            resultDiv.style.backgroundColor = success ? '#f0fff4' : '#fed7d7';
+            resultDiv.style.border = success ? '1px solid #68d391' : '1px solid #fc8181';
+            resultDiv.innerHTML = `<strong>${success ? '✅' : '❌'}</strong> ${message}`;
+            results.appendChild(resultDiv);
+        }
+
+        function testFrontendValidation() {
+            const available = parseInt(document.getElementById('availableSeats').value);
+            const requested = parseInt(document.getElementById('requestedSeats').value);
+            
+            if (requested > available) {
+                showAlert(`⚠️ OVERBOOKING ALERT! You cannot book ${requested} seats! Only ${available} seats are available. Please try again with fewer passengers.`);
+                addResult(`Frontend validation caught overbooking: ${requested} > ${available}`, true);
+            } else {
+                addResult(`Valid booking: ${requested} <= ${available}`, true);
+            }
+        }
+
+        async function testServerValidation() {
+            const itemId = document.getElementById('itemId').value;
+            const passengers = parseInt(document.getElementById('passengers').value);
+            
+            try {
+                const response = await fetch(`http://localhost:5000/api/bookings`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        type: 'flight',
+                        itemId: itemId,
+                        passengerCount: passengers,
+                        bookingDate: '2025-11-27',
+                        bookingTime: '08:30',
+                        selectedSeats: Array.from({length: passengers}, (_, i) => i + 1),
+                        details: { test: true },
+                        totalAmount: passengers * 100,
+                        customerInfo: {
+                            name: 'Test User',
+                            email: 'test@example.com',
+                            phone: '1234567890'
+                        }
+                    })
+                });
+
+                if (response.status === 409) {
+                    const errorData = await response.json();
+                    showAlert(`⚠️ OVERBOOKING ALERT! Server rejected booking: ${errorData.error}`);
+                    addResult(`Server validation caught overbooking: ${errorData.details?.requested} > ${errorData.details?.available}`, true);
+                } else if (response.ok) {
+                    addResult('Server accepted booking (unexpected)', false);
+                } else {
+                    addResult(`Server error: ${response.status}`, false);
+                }
+            } catch (error) {
+                addResult(`Network error: ${error.message}`, false);
+            }
+        }
+
+        async function testValidBooking() {
+            const itemId = document.getElementById('itemId').value;
+            const passengers = 1; // Small valid booking
+            
+            try {
+                const response = await fetch(`http://localhost:5000/api/bookings`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        type: 'flight',
+                        itemId: itemId,
+                        passengerCount: passengers,
+                        bookingDate: '2025-11-27',
+                        bookingTime: '08:30',
+                        selectedSeats: [1],
+                        details: { test: true },
+                        totalAmount: passengers * 100,
+                        customerInfo: {
+                            name: 'Test User',
+                            email: 'test@example.com',
+                            phone: '1234567890'
+                        }
+                    })
+                });
+
+                if (response.ok) {
+                    addResult('Valid booking accepted by server', true);
+                } else {
+                    addResult(`Server rejected valid booking: ${response.status}`, false);
+                }
+            } catch (error) {
+                addResult(`Network error: ${error.message}`, false);
+            }
+        }
+    </script>
+</body>
+</html> 

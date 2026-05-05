@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Multiple Seat Selection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .seat { 
+            width: 40px; height: 40px; margin: 2px; 
+            background: green; color: white; border: none; 
+            border-radius: 5px; cursor: pointer;
+        }
+        .seat.selected { background: blue; }
+        .seat.locked { background: gray; cursor: not-allowed; }
+        .alert { 
+            background: #ffebee; color: #c62828; 
+            padding: 10px; border-radius: 5px; margin: 10px 0;
+        }
+        .success { 
+            background: #e8f5e8; color: #2e7d32; 
+            padding: 10px; border-radius: 5px; margin: 10px 0;
+        }
+        .info { background: #e3f2fd; padding: 10px; border-radius: 5px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>Multiple Seat Selection Test</h1>
+    
+    <div class="info">
+        <strong>Available Seats: 8</strong><br>
+        <strong>Selected Seats: <span id="selectedCount">0</span></strong><br>
+        <strong>Passengers: <input type="number" id="passengers" value="1" min="1" max="10"></strong>
+    </div>
+
+    <div id="seats"></div>
+    
+    <button onclick="bookSeats()" style="margin-top: 20px; padding: 10px 20px; background: #4caf50; color: white; border: none; border-radius: 5px; cursor: pointer;">
+        Book Seats
+    </button>
+
+    <div id="alert" style="display: none;"></div>
+
+    <script>
+        let selectedSeats = [];
+        const availableSeats = 8;
+
+        // Create seat grid
+        function createSeats() {
+            const container = document.getElementById('seats');
+            for (let i = 1; i <= 50; i++) {
+                const seat = document.createElement('button');
+                seat.className = 'seat';
+                seat.textContent = i;
+                seat.onclick = () => toggleSeat(i);
+                container.appendChild(seat);
+            }
+        }
+
+        // Toggle seat selection
+        function toggleSeat(seatNumber) {
+            const seat = event.target;
+            if (seat.classList.contains('locked')) return;
+
+            if (seat.classList.contains('selected')) {
+                seat.classList.remove('selected');
+                selectedSeats = selectedSeats.filter(s => s !== seatNumber);
+            } else {
+                seat.classList.add('selected');
+                selectedSeats.push(seatNumber);
+            }
+            
+            document.getElementById('selectedCount').textContent = selectedSeats.length;
+        }
+
+        // Book seats
+        function bookSeats() {
+            const passengers = parseInt(document.getElementById('passengers').value);
+            const alertDiv = document.getElementById('alert');
+            
+            if (passengers > availableSeats) {
+                alertDiv.innerHTML = `<div class="alert">⚠️ Alert: You cannot book ${passengers} seats! Only ${availableSeats} seats are available. Please try again with fewer passengers.</div>`;
+                alertDiv.style.display = 'block';
+            } else {
+                alertDiv.innerHTML = `<div class="success">✅ Booking successful! ${passengers} seats booked. Selected seats: ${selectedSeats.join(', ')}</div>`;
+                alertDiv.style.display = 'block';
+            }
+        }
+
+        // Initialize
+        createSeats();
+    </script>
+</body>
+</html> 
